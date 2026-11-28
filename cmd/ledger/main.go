@@ -10,9 +10,10 @@ import (
 	"syscall"
 	"time"
 
-	"ledger/internal/httpapi"
-	"ledger/internal/ledger"
-	"ledger/internal/postgres"
+	"ledger/internal/config"
+	"ledger/internal/handler"
+	"ledger/internal/repository"
+	"ledger/internal/service"
 )
 
 func main() {
@@ -24,39 +25,38 @@ func main() {
 
 // run is the composition root: the only place that knows the concrete implementations.
 func run() error {
-	databaseURL := os.Getenv("DATABASE_URL")
-	if databaseURL == "" {
-		return errors.New("DATABASE_URL is required")
-	}
-	address := ":8080"
-	if port := os.Getenv("PORT"); port != "" {
-		address = ":" + port
+	properties, err := config.Load()
+	if err != nil {
+		return err
 	}
 
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 
-	pool, err := postgres.Connect(ctx, databaseURL)
+	pool, err := config.Connect(ctx, properties.DatabaseURL)
 	if err != nil {
 		return err
 	}
 	defer pool.Close()
-	if err := postgres.Migrate(ctx, pool); err != nil {
+	if err := config.Migrate(ctx, pool); err != nil {
 		return err
 	}
 
-	repository := postgres.NewExpenseRepository(pool)
+	expenseRepository := repository.NewExpenseRepository(pool)
+	expenseService := service.NewExpenseService(expenseRepository, time.Now)
+	forecastService := service.NewForecastService(expenseRepository, time.Now)
+
 	httpServer := &http.Server{
-		Addr: address,
-		Handler: httpapi.NewHandler(
-			ledger.NewExpenseRegistry(repository, time.Now),
-			ledger.NewPaymentForecaster(repository, time.Now),
+		Addr: properties.ServerAddress,
+		Handler: handler.NewRouter(
+			handler.NewExpenseHandler(expenseService),
+			handler.NewForecastHandler(forecastService),
 		),
 		ReadHeaderTimeout: 5 * time.Second,
 	}
 
 	servers := []*http.Server{httpServer}
-	if pprofAddress := os.Getenv("PPROF_ADDR"); pprofAddress != "" {
+	if pprofAddress := properties.PprofAddress; pprofAddress != "" {
 		pprofServer := newPprofServer(pprofAddress)
 		servers = append(servers, pprofServer)
 		go func() {
@@ -81,7 +81,7 @@ func run() error {
 		}
 	}()
 
-	slog.Info("listening", "address", address)
+	slog.Info("listening", "address", properties.ServerAddress)
 	err = httpServer.ListenAndServe()
 	if errors.Is(err, http.ErrServerClosed) {
 		<-shutdownFinished // ListenAndServe returns as soon as Shutdown starts; wait for it to drain

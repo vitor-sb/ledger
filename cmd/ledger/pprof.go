@@ -12,7 +12,7 @@ import (
 // PPROF_ADDR=127.0.0.1:6060.
 //
 // Importing net/http/pprof already registers its handlers on http.DefaultServeMux (in its
-// init), so that mux must never be served. The API uses its own mux (httpapi.NewHandler)
+// init), so that mux must never be served. The API uses its own mux (handler.NewRouter)
 // and this server a private one; TestAPIDoesNotServeProfiles guards that.
 func newPprofServer(address string) *http.Server {
 	mux := http.NewServeMux()

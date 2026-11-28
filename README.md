@@ -38,19 +38,28 @@ curl 'localhost:8080/upcoming-payments?months=6&limit=5'
 
 ```
 cmd/ledger                      composition root: liga as peças, shutdown gracioso
-internal/ledger                 regras de negócio, sem HTTP/JSON/SQL
-  expense.go                    Expense, ScheduledPayment, expansão das parcelas
-  expense_registry.go           ExpenseRegistry: cadastrar, cancelar, pular parcela, listar
-  payment_forecaster.go         PaymentForecaster: pagamentos futuros e previsão mensal
+internal/config                 configurações, conexão com o banco e migrations embutidas
+internal/handler                HTTP: rotas, leitura da requisição, cursores, erros e OpenAPI
+internal/middleware             log das requisições e recuperação de panic
+internal/service                casos de uso
+  expense.go                    ExpenseService: cadastrar, cancelar, pular parcela, listar
+  forecast.go                   ForecastService: pagamentos futuros e previsão mensal
   expansion.go                  expansão concorrente das despesas em pagamentos (errgroup + merge)
-internal/postgres               ExpenseRepository (pgx) + migrations embutidas
-internal/httpapi                handlers, DTOs, cursores, middlewares
+internal/repository             ExpenseRepository (pgx) e sua interface; único pacote com SQL de negócio
+internal/domain                 tipos de todas as camadas (entidade, requisições, respostas, erros)
+                                e regras da própria despesa (vencimentos e parcelas)
 ```
 
-- **Dependências apontam para dentro**: `ledger` não importa nada do projeto. Cada serviço declara a
-  interface de que precisa (`ExpenseStore`, `ExpenseSource`), e `postgres.ExpenseRepository` as satisfaz.
-- **Responsabilidades separadas**: `ExpenseRegistry` altera estado; `PaymentForecaster` só lê e calcula.
-- **Migrations**: `goose` (SQL embutido em `internal/postgres/migrations`), aplicadas ao subir, com lock de sessão para várias instâncias.
+```
+handler -> service -> repository -> PostgreSQL
+        (todos usam o pacote domain)
+```
+
+- **Camadas**, no estilo controller/service/repository do Spring. `domain` não importa nada do projeto.
+- **Interface junto da implementação**: os services dependem de `repository.ExpenseRepositoryInterface`,
+  o que permite testá-los sem banco. Os handlers usam os services concretos.
+- **Responsabilidades separadas**: `ExpenseService` altera estado; `ForecastService` só lê e calcula.
+- **Migrations**: `goose` (SQL embutido em `internal/config/migrations`), aplicadas ao subir, com lock de sessão para várias instâncias.
 - **Ledger append-only**: cancelar e pular parcela *acrescentam* registros (`expense_cancellations`,
   `skipped_installments`); nada é apagado nem editado.
 - Dinheiro em centavos (`int64`); fim de mês sem drift (31/jan -> 28/fev -> 31/mar).

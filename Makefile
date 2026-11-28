@@ -16,13 +16,13 @@ test: db ; go test -race -count=1 ./...
 lint: ; gofmt -l . && go vet ./...
 
 # Benchmarks need no database. Compare two runs with benchstat.
-bench: ; go test ./internal/ledger -run '^$$' -bench . -benchmem -count=5
+bench: ; go test ./internal/domain ./internal/service -run '^$$' -bench . -benchmem -count=5
 
 FUZZTIME ?= 30s
 fuzz:
-	go test ./internal/ledger -run '^$$' -fuzz FuzzAddMonthsClamped -fuzztime $(FUZZTIME)
-	go test ./internal/ledger -run '^$$' -fuzz FuzzScheduledPaymentsIn -fuzztime $(FUZZTIME)
+	go test ./internal/domain -run '^$$' -fuzz FuzzAddMonthsClamped -fuzztime $(FUZZTIME)
+	go test ./internal/domain -run '^$$' -fuzz FuzzScheduledPaymentsIn -fuzztime $(FUZZTIME)
 
 # Writes cpu.prof and mem.prof; open with: go tool pprof -http=:9090 cpu.prof
 profile:
-	go test ./internal/ledger -run '^$$' -bench 'MonthlyForecast/expenses=10000' -benchtime=5s -cpuprofile cpu.prof -memprofile mem.prof
+	go test ./internal/service -run '^$$' -bench 'MonthlyForecast/expenses=10000' -benchtime=5s -cpuprofile cpu.prof -memprofile mem.prof

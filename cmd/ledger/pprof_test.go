@@ -5,7 +5,7 @@ import (
 	"net/http/httptest"
 	"testing"
 
-	"ledger/internal/httpapi"
+	"ledger/internal/handler"
 )
 
 func TestPprofServerServesProfiles(t *testing.T) {
@@ -25,7 +25,7 @@ func TestPprofServerServesProfiles(t *testing.T) {
 // TestAPIDoesNotServeProfiles guards the reason the profiles live on their own listener:
 // the public API handler must answer 404 for them.
 func TestAPIDoesNotServeProfiles(t *testing.T) {
-	api := httpapi.NewHandler(nil, nil)
+	api := handler.NewRouter(nil, nil)
 	for _, path := range []string{"/debug/pprof/", "/debug/pprof/heap"} {
 		recorder := httptest.NewRecorder()
 		api.ServeHTTP(recorder, httptest.NewRequest(http.MethodGet, path, nil))

@@ -160,7 +160,7 @@ Projeto de estudo/portfólio em Go. Sem usuários nem autenticação por enquant
 - [ ] `make test` e `make lint` passam
 
 ### US-013: Endurecer o servidor HTTP
-**Description:** Como operador, quero o servidor com timeouts e um healthcheck para rodar em Kubernetes.
+**Description:** Como operador, quero o servidor com timeouts e um healthcheck para rodar em Docker.
 
 **Acceptance Criteria:**
 - [ ] `http.Server` com `ReadTimeout`, `WriteTimeout` e `IdleTimeout` definidos
@@ -176,13 +176,13 @@ Projeto de estudo/portfólio em Go. Sem usuários nem autenticação por enquant
 - [ ] Sem mudança de comportamento: todos os testes existentes passam sem alteração
 - [ ] `make test` e `make lint` passam
 
-### US-015: Dockerfile e manifests Kubernetes
-**Description:** Como operador, quero subir o ledger no mesmo cluster dos demais projetos do workspace.
+### US-015: Dockerfile e Docker Compose
+**Description:** Como operador, quero subir o ledger com Docker, como os demais projetos do workspace.
 
 **Acceptance Criteria:**
 - [ ] `Dockerfile` multi-stage, imagem final mínima, roda como usuário não-root
-- [ ] Manifests em `k8s/` (Deployment, Service, Secret/ConfigMap) com probes apontando para `/healthz`, seguindo o padrão dos outros projetos
-- [ ] `DATABASE_URL` vem de Secret, nunca do repositório
+- [ ] `docker-compose.yml` sobe a aplicação junto do PostgreSQL
+- [ ] `DATABASE_URL` vem de variável de ambiente; credenciais reais nunca ficam no repositório
 - [ ] README atualizado com como construir e subir
 
 ## 5. Requisitos Funcionais
